@@ -4,6 +4,7 @@ import { getAllCustomCameras, saveCustomCamera, deleteCustomCamera, CustomCamera
 import { createCustomCameraFromZip } from './utils/zipHandler'
 import { downloadCameraAsZip, CameraDownloadData } from './utils/downloadCamera'
 import { parseCSVRows } from './utils/csvParser'
+import { getIconName, stripIconTags } from './utils/iconTag'
 import { HiCog6Tooth, HiArrowUpTray, HiQuestionMarkCircle, HiPencil, HiArrowUturnLeft, HiCheck, HiMagnifyingGlass, HiXMark } from 'react-icons/hi2'
 import { Modal } from './components/Modal'
 
@@ -171,11 +172,10 @@ const render = (
     <>
       <div className={`scroll-container level-${level} level`}>
         <div className={`level-${level} container ${classNames}`} key={`level-${level}-container`}>
-          <div className={`level-heading`}>{parent ? parent : ''}</div>
+          <div className={`level-heading`}>{parent ? stripIconTags(parent) : ''}</div>
           {nodeKeys.map((key, i) => {
-            const iconMatch = key.match(/<i name="([^"]+)"\/>/)
-            const iconName = iconMatch ? iconMatch[1] : null
-            const label = key.replace(/<i name="[^"]+"\/>/g, '')
+            const iconName = getIconName(key)
+            const label = stripIconTags(key)
             const itemPath = [...currentPath, label]
             const pathString = itemPath.join(' > ')
             const nodeValue = node[key]
@@ -333,7 +333,7 @@ const render = (
               helpMap,
               helpMode,
               onHelpClick,
-              [...currentPath, key.replace(/<i name="[^"]+"\/>/g, '')],
+              [...currentPath, stripIconTags(key)],
               editMode,
               editFunctions,
               editingItemKey,
@@ -366,7 +366,7 @@ const crumbPath = (structure: Record<string, any>, selected: Array<number>) => {
       if (!currentKey) {
         return [result, current]
       }
-      const label = currentKey.replace(/<i name="[^"]+"\/>/g, '')
+      const label = stripIconTags(currentKey)
       return [
         [
           ...result,
@@ -399,14 +399,14 @@ const renderSearch = (
   config: { icons: Record<string, string> },
 ): JSX.Element[] => {
   const renderKey = (key: string) => {
-    const label = key.replace(/<i name="[^"]+"\/>/g, '')
+    const label = stripIconTags(key)
     return <span>{label}</span>
   }
 
   const structureKeys = Array.isArray(structure.__order__) ? structure.__order__ : Object.keys(structure).filter(k => k !== '__order__')
   return [
     ...structureKeys.map((key, index) =>
-      key.toLowerCase().includes(searchString.toLowerCase()) ? (
+      stripIconTags(key).toLowerCase().includes(searchString.toLowerCase()) ? (
         <div key={key} onClick={() => select([...path, index])}>
           {[...keys.map((k) => renderKey(k)), renderKey(key)].map((rendered, i) => (
             <>
@@ -971,7 +971,7 @@ function App() {
           for (let i = 0; i < allCells.length; i++) {
             const cell = allCells[i].trim()
             if (cell !== '') {
-              const cellLabel = cell.replace(/<i name="[^"]+"\/>/g, '')
+              const cellLabel = stripIconTags(cell)
               pathParts.push(cellLabel)
               if (i < allCells.length - 1) {
                 if (!current[cell]) {
@@ -1206,8 +1206,8 @@ function App() {
 
     const oldKey = keys[index]
     const value = parent[oldKey]
-    const iconMatch = oldKey.match(/<i name="([^"]+)"\/>/)
-    const iconTag = iconMatch ? `<i name="${iconMatch[1]}"/>` : ''
+    const iconName = getIconName(oldKey)
+    const iconTag = iconName ? `<i name="${iconName}"/>` : ''
     const newKey = iconTag ? `${iconTag}${newText}` : newText
 
     if (newKey !== oldKey) {
@@ -1327,14 +1327,14 @@ function App() {
     const rows: string[] = []
     const hasHelpText = Object.keys(helpMapToUse).length > 0
     
-    const traverse = (node: Record<string, any>, path: string[] = []) => {
+    const traverse = (node: Record<string, any>, path: string[] = [], labelPath: string[] = []) => {
       const keys = Array.isArray(node.__order__) ? node.__order__ : Object.keys(node).filter(k => k !== '__order__')
       
       for (const key of keys) {
         const value = node[key]
-        const label = key.replace(/<i name="[^"]+"\/>/g, '')
-        const currentPath = [...path, label]
-        const pathString = currentPath.join(' > ')
+        const currentPath = [...path, key]
+        const currentLabelPath = [...labelPath, stripIconTags(key)]
+        const pathString = currentLabelPath.join(' > ')
         
         if (value && typeof value === 'object' && value !== null && !Array.isArray(value)) {
           const hasChildren = Object.keys(value).some(k => k !== '__order__')
@@ -1345,7 +1345,7 @@ function App() {
               cells.push(`"${helpText.replace(/"/g, '""')}"`)
             }
             rows.push(cells.join(','))
-            traverse(value, currentPath)
+            traverse(value, currentPath, currentLabelPath)
           } else {
             const cells = currentPath.map(p => `"${p.replace(/"/g, '""')}"`)
             if (hasHelpText) {
@@ -1755,7 +1755,7 @@ function App() {
             )
           }
         >
-          <div className={'help-path'}>{helpModalContent.path.replace(/<i name="[^"]+"\/>/g, '')}</div>
+          <div className={'help-path'}>{stripIconTags(helpModalContent.path)}</div>
           {helpEditMode ? (
             <textarea
               className={'help-text-edit'}
